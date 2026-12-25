@@ -1,0 +1,131 @@
+<script>
+(() => {
+  // ابحث عن عناصر الإدخال والأزرار حسب الموجود في index.html
+  const startInput = document.querySelector('#startTime, input[name="start"], [data-role="start"]') ||
+    Array.from(document.querySelectorAll('input')).find(i => (i.placeholder || '').includes('البداية'));
+  const endInput = document.querySelector('#endTime, input[name="end"], [data-role="end"]') ||
+    Array.from(document.querySelectorAll('input')).find(i => (i.placeholder || '').includes('النهاية'));
+  const clipPlayBtn = document.querySelector('#clipPlayBtn, [data-action="clip-play"]') ||
+    Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('قص وتشغيل'));
+  const statusEl = document.querySelector('#status, .status, [data-role="status"]');
+
+  let clipWatcher = null;
+
+  function formatSecondsToMMSS(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 0) return '--:--';
+    const totalSec = Math.floor(num);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function parseToSeconds(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    const str = String(raw || '').trim();
+    if (!str) return NaN;
+    if (str.includes(':')) {
+      const parts = str.split(':').map(Number);
+      if (parts.length === 2 && parts.every(Number.isFinite)) {
+        return parts[0] * 60 + parts[1];
+      }
+      return NaN;
+    }
+    const sec = Number(str);
+    return Number.isFinite(sec) ? sec : NaN;
+  }
+
+  function attachHint(input, labelPrefix) {
+    if (!input || input.dataset.mmssAttached) return;
+    input.dataset.mmssAttached = '1';
+
+    const hint = document.createElement('small');
+    hint.style.cssText = 'display:block;margin-top:4px;color:#9aa2b2;font-size:12px;text-align:start;';
+    input.insertAdjacentElement('afterend', hint);
+
+    const update = () => {
+      const sec = parseToSeconds(input.value);
+      hint.textContent = `${labelPrefix}: ${formatSecondsToMMSS(sec)}`;
+    };
+
+    input.addEventListener('input', update);
+    input.addEventListener('change', update);
+    update();
+  }
+
+  function stopClipWatcher() {
+    if (clipWatcher) {
+      clearInterval(clipWatcher);
+      clipWatcher = null;
+    }
+  }
+
+  function getYTPlayer() {
+    // يدعم الأسماء الشائعة لكائن YouTube IFrame API في الصفحة
+    return window.player || window.ytPlayer || null;
+  }
+
+  function playClipSegment() {
+    const player = getYTPlayer();
+    const startSec = parseToSeconds(startInput?.value);
+    const endSec = parseToSeconds(endInput?.value);
+
+    if (!player || typeof player.seekTo !== 'function') {
+      if (statusEl) statusEl.textContent = 'شغّل الفيديو أولاً ثم جرّب قص وتشغيل.';
+      return;
+    }
+
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec) {
+      if (statusEl) statusEl.textContent = 'تأكد أن البداية أصغر من النهاية بالثواني.';
+      return;
+    }
+
+    // أعد ضبط الحقول على أرقام ثوانٍ نظيفة
+    if (startInput) {
+      startInput.value = String(Math.floor(startSec));
+      startInput.dispatchEvent(new Event('change'));
+    }
+    if (endInput) {
+      endInput.value = String(Math.floor(endSec));
+      endInput.dispatchEvent(new Event('change'));
+    }
+
+    stopClipWatcher();
+    player.seekTo(startSec, true);
+    if (typeof player.playVideo === 'function') {
+      player.playVideo();
+    }
+
+    if (statusEl) {
+      statusEl.textContent = `جاري تشغيل المقطع من ${formatSecondsToMMSS(startSec)} إلى ${formatSecondsToMMSS(endSec)}`;
+    }
+
+    clipWatcher = setInterval(() => {
+      if (typeof player.getCurrentTime !== 'function') return;
+      const current = player.getCurrentTime();
+      if (current >= endSec) {
+        if (typeof player.pauseVideo === 'function') {
+          player.pauseVideo();
+        }
+        stopClipWatcher();
+        if (statusEl) {
+          statusEl.textContent = `اكتمل المقطع عند ${formatSecondsToMMSS(endSec)}.`;
+        }
+      }
+    }, 250);
+  }
+
+  attachHint(startInput, 'البداية');
+  attachHint(endInput, 'النهاية');
+
+  if (clipPlayBtn) {
+    clipPlayBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      playClipSegment();
+    });
+  }
+
+  // إيقاف المراقب إذا غيّر المستخدم حالة المشغّل يدوياً
+  window.addEventListener('beforeunload', stopClipWatcher);
+})();
+</script>

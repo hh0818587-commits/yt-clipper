@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Clip Studio</title>
+  <style>
+    :root {
+      --bg-0: #07080b;
+      --surface: rgba(20, 23, 32, 0.88);
+      --surface-2: rgba(12, 14, 20, 0.94);
+      --border: rgba(212, 175, 55, 0.24);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --text: #f6f7fb;
+      --muted: #9aa2b2;
+      --gold: #e5c158;
+      --gold-dim: rgba(229, 193, 88, 0.14);
+      --accent: linear-gradient(135deg, #e5c158, #b88b2a);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(229, 193, 88, 0.14), transparent 55%),
+        var(--bg-0);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      width: min(560px, 100%);
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .player-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .player-card iframe,
+    .player-card > div {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .panel {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+
+    input, select, button {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input, select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--gold);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    button:active { transform: scale(0.985); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border: none;
+      font-weight: 800;
+    }
+
+    .btn-download {
+      background: rgba(229, 193, 88, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .field-box {
+      display: grid;
+      gap: 5px;
+    }
+
+    .time-badge {
+      font-size: 12px;
+      color: var(--gold);
+      padding-inline: 4px;
+      min-height: 18px;
+      text-align: start;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .brand-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 22px;
+      border-radius: 999px;
+      background: var(--gold-dim);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      font-size: 14px;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      min-height: 20px;
+    }
+
+    .short-label { display: none; }
+
+    @media (max-width: 420px) {
+      .full-label { display: none; }
+      .short-label { display: inline; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="player-card">
+      <div id="player"></div>
+    </section>
+
+    <section class="panel">
+      <input
+        id="urlInput"
+        type="url"
+        inputmode="url"
+        placeholder="رابط يوتيوب أو المعرّف..."
+        value="https://youtu.be/S3gJnFtI778"
+      />
+
+      <button id="loadBtn" class="btn-primary" type="button">تشغيل</button>
+
+      <!-- صف الأزرار معكوس: النهاية يمين، البداية يسار -->
+      <div class="grid-2">
+        <button id="captureEndBtn" type="button">
+          <span class="full-label">النهاية (أوقف ثم اضغط)</span>
+          <span class="short-label">النهاية</span>
+        </button>
+        <button id="captureStartBtn" type="button">
+          <span class="full-label">البداية (أوقف ثم اضغط)</span>
+          <span class="short-label">البداية</span>
+        </button>
+      </div>
+
+      <!-- صف الحقول معكوس: النهاية يمين، البداية يسار -->
+      <div class="grid-2">
+        <div class="field-box">
+          <input id="endInput" type="text" inputmode="numeric" placeholder="النهاية (ث)" />
+          <span id="endBadge" class="time-badge">النهاية: --:--</span>
+        </div>
+        <div class="field-box">
+          <input id="startInput" type="text" inputmode="numeric" placeholder="البداية (ث)" />
+          <span id="startBadge" class="time-badge">البداية: --:--</span>
+        </div>
+      </div>
+
+      <button id="clipPlayBtn" type="button">قص وتشغيل</button>
+
+      <select id="qualitySelect" aria-label="الجودة">
+        <option value="2160p">4K (2160p)</option>
+        <option value="1440p">2K (1440p)</option>
+        <option value="1080p" selected>Full HD (1080p)</option>
+        <option value="720p">HD (720p)</option>
+        <option value="480p">SD (480p)</option>
+        <option value="360p">360p</option>
+        <option value="audio">صوت فقط (MP3/M4A)</option>
+      </select>
+
+      <button id="downloadBtn" class="btn-download" type="button">تحميل بالجودة</button>
+
+      <div class="brand-wrap">
+        <span class="brand-badge">by abdou</span>
+      </div>
+
+      <div id="status" class="status">جاهز للتشغيل</div>
+    </section>
+  </main>
+
+  <script>
+    // ضع رابط الخادم الفعلي هنا (HTTPS) لتفعيل التحميل المباشر
+    const DOWNLOAD_ENDPOINT = "";
+
+    const urlInput = document.getElementById("urlInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const captureStartBtn = document.getElementById("captureStartBtn");
+    const captureEndBtn = document.getElementById("captureEndBtn");
+    const startInput = document.getElementById("startInput");
+    const endInput = document.getElementById("endInput");
+    const startBadge = document.getElementById("startBadge");
+    const endBadge = document.getElementById("endBadge");
+    const clipPlayBtn = document.getElementById("clipPlayBtn");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const statusEl = document.getElementById("status");
+
+    let player = null;
+    let isAPIReady = false;
+    let pendingVideoId = null;
+    let clipWatcher = null;
+
+    function formatMMSS(val) {
+      const sec = parseTimeToSeconds(val);
+      if (!Number.isFinite(sec) || sec < 0) return "--:--";
+      const total = Math.floor(sec);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function parseTimeToSeconds(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      const str = String(raw).trim();
+      if (!str) return NaN;
+      if (str.includes(":")) {
+        const parts = str.split(":").map(Number);
+        if (parts.length === 2 && parts.every(Number.isFinite) && parts[1] >= 0 && parts[1] < 60) {
+          return parts[0] * 60 + parts[1];
+        }
+        return NaN;
+      }
+      const n = Number(str);
+      return Number.isFinite(n) && n >= 0 ? n : NaN;
+    }
+
+    function syncBadges() {
+      startBadge.textContent = `البداية: ${formatMMSS(startInput.value)}`;
+      endBadge.textContent = `النهاية: ${formatMMSS(endInput.value)}`;
+    }
+
+    function extractVideoId(input) {
+      const v = (input || "").trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+      const m = v.match(/(?:v=|\/shorts\/|youtu\.be\/|\/embed\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function stopClipWatcher() {
+      if (clipWatcher) {
+        clearInterval(clipWatcher);
+        clipWatcher = null;
+      }
+    }
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function initPlayer(videoId) {
+      if (!window.YT || !window.YT.Player) {
+        pendingVideoId = videoId;
+        return;
+      }
+      if (!player) {
+        player = new YT.Player("player", {
+          videoId,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: () => {
+              window.player = player;
+              setStatus("المشغّل جاهز");
+            },
+            onStateChange: (ev) => {
+              if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
+                stopClipWatcher();
+              }
+            }
+          }
+        });
+        window.player = player;
+      } else {
+        player.loadVideoById(videoId);
+      }
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      isAPIReady = true;
+      if (pendingVideoId) {
+        initPlayer(pendingVideoId);
+        pendingVideoId = null;
+      }
+    };
+
+    const ytScript = document.createElement("script");
+    ytScript.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(ytScript);
+
+    loadBtn.addEventListener("click", () => {
+      const id = extractVideoId(urlInput.value);
+      if (!id) {
+        setStatus("الرجاء إدخال رابط يوتيوب أو معرّف صحيح.");
+        return;
+      }
+      stopClipWatcher();
+      if (isAPIReady) initPlayer(id);
+      else {
+        pendingVideoId = id;
+        setStatus("جاري تحميل مشغّل يوتيوب...");
+      }
+    });
+
+    captureStartBtn.addEventListener("click", () => {
+      if (!player || typeof player.getCurrentTime !== "function") {
+        setStatus("شغّل الفيديو أولاً ثم أوقفه لالتقاط البداية.");
+        return;
+      }
+      const sec = Math.floor(player.getCurrentTime());
+      startInput.value = String(sec);
+      syncBadges();
+      setStatus(`تم تسجيل البداية: (${formatMMSS(sec)}) ${sec}s`);
+    });
+
+    captureEndBtn.addEventListener("click", () => {
+      if (!player || typeof player.getCurrentTime !== "function") {
+        setStatus("شغّل الفيديو أولاً ثم أوقفه لالتقاط النهاية.");
+        return;
+      }
+      const sec = Math.floor(player.getCurrentTime());
+      endInput.value = String(sec);
+      syncBadges();
+      setStatus(`تم تسجيل النهاية: (${formatMMSS(sec)}) ${sec}s`);
+    });
+
+    startInput.addEventListener("input", syncBadges);
+    endInput.addEventListener("input", syncBadges);
+
+    startInput.addEventListener("change", () => {
+      const sec = parseTimeToSeconds(startInput.value);
+      if (Number.isFinite(sec)) startInput.value = String(Math.floor(sec));
+      syncBadges();
+    });
+
+    endInput.addEventListener("change", () => {
+      const sec = parseTimeToSeconds(endInput.value);
+      if (Number.isFinite(sec)) endInput.value = String(Math.floor(sec));
+      syncBadges();
+    });
+
+    clipPlayBtn.addEventListener("click", () => {
+      if (!player || typeof player.seekTo !== "function") {
+        setStatus("شغّل الفيديو أولاً ثم جرّب قص وتشغيل.");
+        return;
+      }
+      const startSec = parseTimeToSeconds(startInput.value);
+      const endSec = parseTimeToSeconds(endInput.value);
+
+      if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) {
+        setStatus("تأكد أن البداية أصغر من النهاية (بالثواني أو MM:SS).");
+        return;
+      }
+
+      startInput.value = String(Math.floor(startSec));
+      endInput.value = String(Math.floor(endSec));
+      syncBadges();
+
+      stopClipWatcher();
+      player.seekTo(startSec, true);
+      player.playVideo();
+      setStatus(`تشغيل المقطع من ${formatMMSS(startSec)} إلى ${formatMMSS(endSec)}`);
+
+      clipWatcher = setInterval(() => {
+        if (!player || typeof player.getCurrentTime !== "function") return;
+        if (player.getCurrentTime() >= endSec) {
+          player.pauseVideo();
+          stopClipWatcher();
+          setStatus(`توقف المقطع تلقائياً عند ${formatMMSS(endSec)} (${endSec}s)`);
+        }
+      }, 200);
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const quality = qualitySelect.value;
+      const id = extractVideoId(urlInput.value);
+      const startSec = parseTimeToSeconds(startInput.value);
+      const endSec = parseTimeToSeconds(endInput.value);
+
+      if (!DOWNLOAD_ENDPOINT) {
+        setStatus(`تم تحديد الجودة (${quality}) — أضف DOWNLOAD_ENDPOINT لربط التحميل الفعلي.`);
+        return;
+      }
+
+      const params = new URLSearchParams({
+        videoId: id || "",
+        start: Number.isFinite(startSec) ? String(Math.floor(startSec)) : "",
+        end: Number.isFinite(endSec) ? String(Math.floor(endSec)) : "",
+        quality
+      });
+      window.open(`${DOWNLOAD_ENDPOINT}?${params.toString()}`, "_blank", "noopener,noreferrer");
+    });
+
+    syncBadges();
+  </script>
+</body>
+</html>

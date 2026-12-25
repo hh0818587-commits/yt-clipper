@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Clip Studio</title>
+  <style>
+    :root {
+      --bg-0: #07080b;
+      --surface: rgba(20, 23, 32, 0.88);
+      --surface-2: rgba(12, 14, 20, 0.94);
+      --border: rgba(212, 175, 55, 0.24);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text: #f6f7fb;
+      --muted: #9aa2b2;
+      --gold: #e5c158;
+      --gold-dim: rgba(229, 193, 88, 0.14);
+      --accent: linear-gradient(135deg, #f0d27a 0%, #c89b2b 100%);
+      --shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(229, 193, 88, 0.14), transparent 65%),
+        radial-gradient(600px 380px at 85% 95%, rgba(99, 102, 241, 0.08), transparent 60%),
+        var(--bg-0);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      width: 100%;
+      max-width: min(860px, 100%);
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding:
+        calc(12px + env(safe-area-inset-top))
+        calc(12px + env(safe-area-inset-right))
+        calc(18px + env(safe-area-inset-bottom))
+        calc(12px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 14px);
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: min(46dvh, 480px);
+      border-radius: clamp(14px, 2.5vw, 20px);
+      overflow: hidden;
+      background: #050608;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .stage iframe,
+    .stage > div#player {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .stage-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: clamp(0.84rem, 2.4vw, 0.95rem);
+      background: radial-gradient(circle at center, rgba(229, 193, 88, 0.08), transparent 60%), #07080c;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 2;
+    }
+
+    .stage-placeholder.hidden { opacity: 0; }
+
+    .ring {
+      width: clamp(44px, 11vw, 54px);
+      height: clamp(44px, 11vw, 54px);
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--gold-dim);
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      font-size: 1.05rem;
+    }
+
+    .controls-card {
+      width: 100%;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: clamp(14px, 2.5vw, 20px);
+      padding: clamp(12px, 3vw, 18px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(9px, 1.8vw, 12px);
+    }
+
+    .row {
+      display: grid;
+      gap: clamp(8px, 1.6vw, 10px);
+      width: 100%;
+    }
+
+    .row-url { grid-template-columns: minmax(0, 1fr) auto; }
+    .row-clip { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+    .row-mark { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row-dl { grid-template-columns: minmax(0, 1fr) auto; }
+
+    input, select {
+      width: 100%;
+      min-width: 0;
+      padding: clamp(11px, 2.4vw, 13px) clamp(12px, 2.8vw, 15px);
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: clamp(0.88rem, 2.6vw, 0.96rem);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input::placeholder { color: #6f7787; }
+
+    input:focus, select:focus {
+      border-color: rgba(229, 193, 88, 0.6);
+      box-shadow: 0 0 0 3px rgba(229, 193, 88, 0.12);
+    }
+
+    button {
+      min-width: 0;
+      padding: clamp(11px, 2.4vw, 13px) clamp(12px, 3vw, 18px);
+      border-radius: 12px;
+      border: 0;
+      font-size: clamp(0.82rem, 2.4vw, 0.92rem);
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: transform 0.14s ease, filter 0.2s ease;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #141108;
+      box-shadow: 0 8px 24px rgba(229, 193, 88, 0.22);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-mark {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-mark.armed {
+      color: var(--gold);
+      border-color: rgba(229, 193, 88, 0.65);
+      box-shadow: 0 0 0 2px rgba(229, 193, 88, 0.14);
+    }
+
+    .btn-download {
+      background: rgba(229, 193, 88, 0.16);
+      color: var(--gold);
+      border: 1px solid var(--border);
+    }
+
+    .credit-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding-top: 2px;
+    }
+
+    .glass-chip {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: clamp(0.84rem, 2.5vw, 0.94rem);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(10px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      direction: ltr;
+      unicode-bidi: isolate;
+      user-select: none;
+    }
+
+    .status {
+      min-height: 18px;
+      font-size: clamp(0.78rem, 2.2vw, 0.84rem);
+      color: var(--muted);
+      padding: 0 4px;
+      text-align: center;
+    }
+
+    @media (max-width: 560px) {
+      .row-url, .row-dl { grid-template-columns: minmax(0, 1fr); }
+      .row-clip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .row-clip button { grid-column: 1 / -1; }
+    }
+
+    @media (orientation: landscape) and (max-height: 520px) {
+      .app { justify-content: flex-start; }
+      .stage { max-height: 52dvh; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="stage" aria-label="مشغل الفيديو">
+      <div class="stage-placeholder" id="placeholder">
+        <div class="ring">▶</div>
+        <span>جاهز للتشغيل</span>
+      </div>
+      <div id="player"></div>
+    </section>
+
+    <section class="controls-card" aria-label="عناصر التحكم">
+      <div class="row row-url">
+        <input id="ytUrl" type="url" inputmode="url" placeholder="رابط يوتيوب أو المعرّف..." />
+        <button id="loadBtn" class="btn-primary" type="button">تشغيل</button>
+      </div>
+
+      <div class="row row-mark">
+        <button id="endBtn" class="btn-mark" type="button">النهاية (أوقف ثم اضغط)</button>
+        <button id="startBtn" class="btn-mark" type="button">البداية (أوقف ثم اضغط)</button>
+      </div>
+
+      <div class="row row-clip">
+        <input id="endSec" type="number" min="0" step="1" inputmode="numeric" placeholder="النهاية (ث)" />
+        <input id="startSec" type="number" min="0" step="1" inputmode="numeric" placeholder="البداية (ث)" />
+        <button id="clipBtn" class="btn-secondary" type="button">قص وتشغيل</button>
+      </div>
+
+      <div class="row row-dl">
+        <select id="qualitySelect" aria-label="جودة التحميل">
+          <option value="2160">4K (2160p)</option>
+          <option value="1440">2K (1440p)</option>
+          <option value="1080" selected>Full HD (1080p)</option>
+          <option value="720">HD (720p)</option>
+          <option value="480">SD (480p)</option>
+          <option value="360">360p</option>
+          <option value="audio">صوت فقط (MP3/M4A)</option>
+        </select>
+        <button id="downloadBtn" class="btn-download" type="button">تحميل بالجودة</button>
+      </div>
+
+      <div class="credit-wrap">
+        <span class="glass-chip">by abdou</span>
+      </div>
+
+      <div class="status" id="status"></div>
+    </section>
+  </main>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    const DOWNLOAD_ENDPOINT = '';
+
+    const ytUrl = document.getElementById('ytUrl');
+    const startSec = document.getElementById('startSec');
+    const endSec = document.getElementById('endSec');
+    const startBtn = document.getElementById('startBtn');
+    const endBtn = document.getElementById('endBtn');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const placeholder = document.getElementById('placeholder');
+    const statusEl = document.getElementById('status');
+
+    let ytPlayer = null;
+    let apiReady = false;
+    let currentVideoId = '';
+    let pendingMark = null;
+
+    window.onYouTubeIframeAPIReady = function () {
+      apiReady = true;
+    };
+
+    function extractVideoId(input) {
+      const value = (input || '').trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
+      try {
+        const u = new URL(value);
+        if (u.hostname.includes('youtu.be')) return u.pathname.replace('/', '').slice(0, 11);
+        if (u.searchParams.get('v')) return u.searchParams.get('v').slice(0, 11);
+        const parts = u.pathname.split('/').filter(Boolean);
+        const idx = parts.findIndex(p => ['embed', 'shorts', 'live'].includes(p));
+        if (idx !== -1 && parts[idx + 1]) return parts[idx + 1].slice(0, 11);
+      } catch (_) {}
+      return '';
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function setPendingMark(target) {
+      pendingMark = target;
+      startBtn.classList.toggle('armed', target === 'start');
+      endBtn.classList.toggle('armed', target === 'end');
+    }
+
+    function captureCurrentTime(target) {
+      if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') {
+        statusEl.textContent = 'شغّل الفيديو أولاً ثم أوقفه.';
+        return;
+      }
+      const sec = Math.max(0, Math.floor(ytPlayer.getCurrentTime()));
+      if (target === 'start') {
+        startSec.value = String(sec);
+        statusEl.textContent = `تم تسجيل البداية: ${sec}s (${formatTime(sec)})`;
+      } else if (target === 'end') {
+        endSec.value = String(sec);
+        statusEl.textContent = `تم تسجيل النهاية: ${sec}s (${formatTime(sec)})`;
+      }
+      setPendingMark(null);
+    }
+
+    function createOrLoadPlayer(id, start = 0, end = 0) {
+      const playerVars = {
+        autoplay: 1,
+        rel: 0,
+        playsinline: 1,
+        origin: window.location.origin
+      };
+      if (start > 0) playerVars.start = start;
+      if (end > start) playerVars.end = end;
+
+      placeholder.classList.add('hidden');
+
+      if (!ytPlayer && apiReady && window.YT && YT.Player) {
+        currentVideoId = id;
+        ytPlayer = new YT.Player('player', {
+          videoId: id,
+          playerVars,
+          events: {
+            onStateChange(event) {
+              if (event.data === YT.PlayerState.PAUSED && pendingMark) {
+                captureCurrentTime(pendingMark);
+              }
+            }
+          }
+        });
+        return;
+      }
+
+      if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+        currentVideoId = id;
+        const cfg = { videoId: id };
+        if (start > 0) cfg.startSeconds = start;
+        if (end > start) cfg.endSeconds = end;
+        ytPlayer.loadVideoById(cfg);
+      } else {
+        statusEl.textContent = 'جارٍ تجهيز المشغّل... أعد المحاولة بعد ثانية.';
+      }
+    }
+
+    function playClip(start = 0, end = 0) {
+      const id = extractVideoId(ytUrl.value);
+      if (!id) {
+        statusEl.textContent = 'تحقق من رابط الفيديو.';
+        return;
+      }
+      createOrLoadPlayer(id, start, end);
+      statusEl.textContent = end > start ? `المقطع: ${start}s → ${end}s` : 'يعمل الآن';
+    }
+
+    function handleMarkButton(target) {
+      if (!ytPlayer || typeof ytPlayer.getPlayerState !== 'function') {
+        statusEl.textContent = 'شغّل الفيديو أولاً ثم أوقفه.';
+        return;
+      }
+      const state = ytPlayer.getPlayerState();
+      if (state === window.YT?.PlayerState?.PAUSED) {
+        captureCurrentTime(target);
+      } else {
+        setPendingMark(target);
+        ytPlayer.pauseVideo();
+        statusEl.textContent = target === 'start'
+          ? 'تم إيقاف الفيديو — سيُسجَّل وقت البداية فوراً.'
+          : 'تم إيقاف الفيديو — سيُسجَّل وقت النهاية فوراً.';
+      }
+    }
+
+    document.getElementById('loadBtn').addEventListener('click', () => playClip(0, 0));
+    startBtn.addEventListener('click', () => handleMarkButton('start'));
+    endBtn.addEventListener('click', () => handleMarkButton('end'));
+
+    document.getElementById('clipBtn').addEventListener('click', () => {
+      const s = Math.max(0, parseInt(startSec.value, 10) || 0);
+      const e = Math.max(0, parseInt(endSec.value, 10) || 0);
+      playClip(s, e);
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const id = extractVideoId(ytUrl.value) || currentVideoId;
+      if (!id) {
+        statusEl.textContent = 'أدخل رابط يوتيوب أولاً.';
+        return;
+      }
+      const quality = qualitySelect.value;
+      const start = Math.max(0, parseInt(startSec.value, 10) || 0);
+      const end = Math.max(0, parseInt(endSec.value, 10) || 0);
+
+      if (!DOWNLOAD_ENDPOINT) {
+        statusEl.textContent = `تم تحديد الجودة (${quality}p/audio) — أضف DOWNLOAD_ENDPOINT لربط التحميل الفعلي.`;
+        return;
+      }
+
+      const params = new URLSearchParams({ id, quality });
+      if (start > 0) params.set('start', String(start));
+      if (end > start) params.set('end', String(end));
+      window.open(`${DOWNLOAD_ENDPOINT}?${params.toString()}`, '_blank', 'noopener,noreferrer');
+      statusEl.textContent = `جارٍ فتح التحميل بجودة ${quality}...`;
+    });
+  </script>
+</body>
+</html>

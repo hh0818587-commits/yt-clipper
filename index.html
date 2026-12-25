@@ -425,27 +425,37 @@
       }, 200);
     });
 
-    downloadBtn.addEventListener("click", () => {
-      const quality = qualitySelect.value;
-      const id = extractVideoId(urlInput.value);
-      const startSec = parseTimeToSeconds(startInput.value);
-      const endSec = parseTimeToSeconds(endInput.value);
+      downloadBtn.addEventListener("click", () => {
+    const quality = qualitySelect.value;
+    const id = extractVideoId(urlInput.value);
+    const startSec = parseTimeToSeconds(startInput.value);
+    const endSec = parseTimeToSeconds(endInput.value);
 
-      if (!DOWNLOAD_ENDPOINT) {
-        setStatus(`تم تحديد الجودة (${quality}) — أضف DOWNLOAD_ENDPOINT لربط التحميل الفعلي.`);
-        return;
-      }
+    if (!DOWNLOAD_ENDPOINT) {
+      setStatus(`تم تحديد الجودة (${quality}) — أضف DOWNLOAD_ENDPOINT لربط التحميل الفعلي.`);
+      return;
+    }
+    if (!id) {
+      setStatus("الرجاء إدخال رابط يوتيوب أو معرّف صحيح.");
+      return;
+    }
 
-      const params = new URLSearchParams({
-        videoId: id || "",
-        start: Number.isFinite(startSec) ? String(Math.floor(startSec)) : "",
-        end: Number.isFinite(endSec) ? String(Math.floor(endSec)) : "",
-        quality
-      });
-      window.open(`${DOWNLOAD_ENDPOINT}?${params.toString()}`, "_blank", "noopener,noreferrer");
+    const start = Number.isFinite(startSec) ? Math.max(0, Math.floor(startSec)) : 0;
+    const end = Number.isFinite(endSec) ? Math.max(start + 1, Math.floor(endSec)) : start + 10;
+
+    const params = new URLSearchParams({
+      videoId: id,
+      start: String(start),
+      end: String(end),
+      quality
     });
 
-    syncBadges();
-  </script>
+    const url = `${DOWNLOAD_ENDPOINT.replace(/\/$/, "")}/clip?${params.toString()}`;
+    setStatus("جاري تجهيز المقطع وتحميله...");
+    window.open(url, "_blank", "noopener,noreferrer");
+  });
+
+  syncBadges();
+</script>
 </body>
 </html>
